@@ -31,6 +31,8 @@ class CharInfo(BaseModel):
     tone: Optional[int] = None  # 声调: 1-阴平, 2-阳平, 3-上声, 4-去声, 0-轻声
     initial: Optional[str] = None  # 声母
     final: Optional[str] = None  # 韵母
+    initial_group: Optional[str] = None  # 声母组别
+    final_group: Optional[str] = None  # 韵母组别
     frequency: int = 0
     structure: str = ""
     explanations: List[str] = []
@@ -125,6 +127,60 @@ def load_json_data():
     return base_data, detail_data
 
 
+def classify_initial(initial: str) -> str:
+    """根据声母确定其所属组别"""
+    if not initial:
+        return "零声母"
+    
+    # 一组：b p m f （唇音）
+    if initial in ['b', 'p', 'm', 'f']:
+        return "唇音"
+    # 二组：d t n l （舌尖音）
+    elif initial in ['d', 't', 'n', 'l']:
+        return "舌尖音"
+    # 三组：g k h （舌根音）
+    elif initial in ['g', 'k', 'h']:
+        return "舌根音"
+    # 四组：j q x zh ch sh r z c s （舌面音、舌尖后音、舌尖前音）
+    elif initial in ['j', 'q', 'x']:
+        return "舌面音"
+    elif initial in ['zh', 'ch', 'sh', 'r']:
+        return "舌尖后音"
+    elif initial in ['z', 'c', 's']:
+        return "舌尖前音"
+    else:
+        return "其他"
+
+
+def classify_final(final: str) -> str:
+    """根据韵母确定其所属组别（按呼分类）"""
+    if not final:
+        return "未知"
+    
+    # 一类：a ai ao an ang (开口呼)
+    if final in ['a', 'ai', 'ao', 'an', 'ang']:
+        return "开口呼"
+    # 二类：e er ei en eng (开口呼)
+    elif final in ['e', 'er', 'ei', 'en', 'eng']:
+        return "开口呼"
+    # 三类：o ou ong (开口呼)
+    elif final in ['o', 'ou', 'ong']:
+        return "开口呼"
+    # 四类：i ia ie iao iou ian in iang ing iong v ve van vn (齐齿呼和撮口呼)
+    elif final.startswith('i') or final in ['v', 've', 'van', 'vn', 'ü', 'üe', 'üan', 'ün']:
+        if final in ['iong']:
+            return "撮口呼"
+        elif final.startswith('i'):
+            return "齐齿呼"
+        else:  # ü系列
+            return "撮口呼"
+    # 五类：u ua uo uai uei uan uen uang ueng (合口呼)
+    elif final.startswith('u'):
+        return "合口呼"
+    else:
+        return "其他"
+
+
 def parse_pinyin(pinyin_str: str) -> dict:
     """解析拼音,提取声母、韵母和声调"""
     if not pinyin_str:
@@ -179,6 +235,8 @@ async def root():
 async def get_chars(
     initial: Optional[str] = Query(None, description="声母"),
     final: Optional[str] = Query(None, description="韵母"),
+    initial_groups: Optional[str] = Query(None, description="声母组别(逗号分隔,如:唇音,舌尖音)"),
+    final_groups: Optional[str] = Query(None, description="韵母类别(逗号分隔,如:开口呼,齐齿呼)"),
     tone: Optional[int] = Query(None, description="声调: 1-阴平, 2-阳平, 3-上声, 4-去声, 0-轻声"),
     strokes_min: Optional[int] = Query(None, description="最小笔画数"),
     strokes_max: Optional[int] = Query(None, description="最大笔画数"),
@@ -189,6 +247,10 @@ async def get_chars(
     
     # 创建详细信息索引
     detail_index = {item["char"]: item for item in detail_data}
+    
+    # 解析声母组别和韵母类别
+    selected_initial_groups = [g.strip() for g in initial_groups.split(',') if g.strip()] if initial_groups else []
+    selected_final_groups = [g.strip() for g in final_groups.split(',') if g.strip()] if final_groups else []
     
     results = []
     count = 0
@@ -211,13 +273,25 @@ async def get_chars(
         first_pinyin = pinyin_list[0] if pinyin_list else ""
         parsed = parse_pinyin(first_pinyin)
         
-        # 声母筛选
+        # 声母筛选(精确匹配)
         if initial and parsed["initial"] != initial:
             continue
         
-        # 韵母筛选
+        # 声母组别筛选(多选)
+        if selected_initial_groups:
+            char_initial_group = classify_initial(parsed["initial"])
+            if char_initial_group not in selected_initial_groups:
+                continue
+        
+        # 韵母筛选(精确匹配)
         if final and parsed["final"] != final:
             continue
+        
+        # 韵母类别筛选(多选)
+        if selected_final_groups:
+            char_final_group = classify_final(parsed["final"])
+            if char_final_group not in selected_final_groups:
+                continue
         
         # 声调筛选
         if tone is not None and parsed["tone"] != tone:
@@ -240,6 +314,8 @@ async def get_chars(
             tone=parsed["tone"],
             initial=parsed["initial"],
             final=parsed["final"],
+            initial_group=classify_initial(parsed["initial"]),
+            final_group=classify_final(parsed["final"]),
             frequency=item.get("frequency", 0),
             structure=item.get("structure", ""),
             explanations=explanations[:3]  # 只取前3个释义
