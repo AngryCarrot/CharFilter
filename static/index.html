@@ -45,6 +45,30 @@
             opacity: 0.9;
         }
 
+        .columns-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .column {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        .column-header {
+            font-size: 1.3em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #e9ecef;
+            text-align: center;
+        }
+
         .filter-section {
             padding: 30px;
             background: #f8f9fa;
@@ -272,6 +296,12 @@
             margin-bottom: 20px;
         }
 
+        @media (max-width: 1024px) {
+            .columns-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
         @media (max-width: 768px) {
             .header h1 {
                 font-size: 2em;
@@ -294,55 +324,119 @@
             <p>按照声母、韵母、声调、笔画等条件筛选常用汉字</p>
         </div>
 
-        <div class="filter-section">
-            <div class="filter-grid">
-                <div class="filter-group">
-                    <label for="initial">声母</label>
-                    <select id="initial">
-                        <option value="">全部</option>
-                    </select>
+        <div class="columns-container">
+            <!-- 左列 -->
+            <div class="column" id="column1">
+                <div class="column-header">📋 筛选器 A</div>
+
+                <div class="filter-section" style="padding: 0; background: transparent; border: none;">
+                    <div class="filter-grid">
+                        <div class="filter-group">
+                            <label for="initial1">声母</label>
+                            <select id="initial1">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label for="final1">韵母</label>
+                            <select id="final1">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label for="tone1">声调</label>
+                            <select id="tone1">
+                                <option value="">全部</option>
+                                <option value="1">阴平 (第一声)</option>
+                                <option value="2">阳平 (第二声)</option>
+                                <option value="3">上声 (第三声)</option>
+                                <option value="4">去声 (第四声)</option>
+                                <option value="0">轻声</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>笔画数</label>
+                            <div class="stroke-range">
+                                <input type="number" id="strokesMin1" placeholder="最小" min="1">
+                                <input type="number" id="strokesMax1" placeholder="最大" min="1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="searchChars(1)">🔍 搜索</button>
+                        <button class="btn btn-secondary" onclick="resetFilters(1)">🔄 重置</button>
+                    </div>
                 </div>
 
-                <div class="filter-group">
-                    <label for="final">韵母</label>
-                    <select id="final">
-                        <option value="">全部</option>
-                    </select>
-                </div>
-
-                <div class="filter-group">
-                    <label for="tone">声调</label>
-                    <select id="tone">
-                        <option value="">全部</option>
-                        <option value="1">阴平 (第一声)</option>
-                        <option value="2">阳平 (第二声)</option>
-                        <option value="3">上声 (第三声)</option>
-                        <option value="4">去声 (第四声)</option>
-                        <option value="0">轻声</option>
-                    </select>
-                </div>
-
-                <div class="filter-group">
-                    <label>笔画数</label>
-                    <div class="stroke-range">
-                        <input type="number" id="strokesMin" placeholder="最小" min="1">
-                        <input type="number" id="strokesMax" placeholder="最大" min="1">
+                <div class="results-section" style="padding: 20px 0 0 0;">
+                    <div class="results-header">
+                        <div class="results-count" id="resultsCount1">共找到 0 个汉字</div>
+                    </div>
+                    <div id="resultsContainer1">
+                        <div class="loading">请输入筛选条件并点击搜索按钮</div>
                     </div>
                 </div>
             </div>
 
-            <div class="button-group">
-                <button class="btn btn-primary" onclick="searchChars()">🔍 搜索</button>
-                <button class="btn btn-secondary" onclick="resetFilters()">🔄 重置</button>
-            </div>
-        </div>
+            <!-- 右列 -->
+            <div class="column" id="column2">
+                <div class="column-header">📋 筛选器 B</div>
 
-        <div class="results-section">
-            <div class="results-header">
-                <div class="results-count" id="resultsCount">共找到 0 个汉字</div>
-            </div>
-            <div id="resultsContainer">
-                <div class="loading">请输入筛选条件并点击搜索按钮</div>
+                <div class="filter-section" style="padding: 0; background: transparent; border: none;">
+                    <div class="filter-grid">
+                        <div class="filter-group">
+                            <label for="initial2">声母</label>
+                            <select id="initial2">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label for="final2">韵母</label>
+                            <select id="final2">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label for="tone2">声调</label>
+                            <select id="tone2">
+                                <option value="">全部</option>
+                                <option value="1">阴平 (第一声)</option>
+                                <option value="2">阳平 (第二声)</option>
+                                <option value="3">上声 (第三声)</option>
+                                <option value="4">去声 (第四声)</option>
+                                <option value="0">轻声</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
+                            <label>笔画数</label>
+                            <div class="stroke-range">
+                                <input type="number" id="strokesMin2" placeholder="最小" min="1">
+                                <input type="number" id="strokesMax2" placeholder="最大" min="1">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="button-group">
+                        <button class="btn btn-primary" onclick="searchChars(2)">🔍 搜索</button>
+                        <button class="btn btn-secondary" onclick="resetFilters(2)">🔄 重置</button>
+                    </div>
+                </div>
+
+                <div class="results-section" style="padding: 20px 0 0 0;">
+                    <div class="results-header">
+                        <div class="results-count" id="resultsCount2">共找到 0 个汉字</div>
+                    </div>
+                    <div id="resultsContainer2">
+                        <div class="loading">请输入筛选条件并点击搜索按钮</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -358,34 +452,37 @@
                 const data = await response.json();
                 console.log('API返回数据:', data);
 
-                // 填充声母选项
-                const initialSelect = document.getElementById('initial');
-                console.log('声母数量:', data.initials ? data.initials.length : 0);
-                if (data.initials && data.initials.length > 0) {
-                    data.initials.forEach(initial => {
-                        const option = document.createElement('option');
-                        option.value = initial;
-                        option.textContent = initial;
-                        initialSelect.appendChild(option);
-                    });
-                }
+                // 填充两列的声母和韵母选项
+                for (let col = 1; col <= 2; col++) {
+                    // 填充声母选项
+                    const initialSelect = document.getElementById(`initial${col}`);
+                    console.log(`列${col} - 声母数量:`, data.initials ? data.initials.length : 0);
+                    if (data.initials && data.initials.length > 0) {
+                        data.initials.forEach(initial => {
+                            const option = document.createElement('option');
+                            option.value = initial;
+                            option.textContent = initial;
+                            initialSelect.appendChild(option);
+                        });
+                    }
 
-                // 填充韵母选项
-                const finalSelect = document.getElementById('final');
-                console.log('韵母数量:', data.finals ? data.finals.length : 0);
-                if (data.finals && data.finals.length > 0) {
-                    data.finals.forEach(final => {
-                        const option = document.createElement('option');
-                        option.value = final;
-                        option.textContent = final;
-                        finalSelect.appendChild(option);
-                    });
-                }
+                    // 填充韵母选项
+                    const finalSelect = document.getElementById(`final${col}`);
+                    console.log(`列${col} - 韵母数量:`, data.finals ? data.finals.length : 0);
+                    if (data.finals && data.finals.length > 0) {
+                        data.finals.forEach(final => {
+                            const option = document.createElement('option');
+                            option.value = final;
+                            option.textContent = final;
+                            finalSelect.appendChild(option);
+                        });
+                    }
 
-                // 设置笔画范围占位符
-                if (data.stroke_range && data.stroke_range.length === 2) {
-                    document.getElementById('strokesMin').placeholder = `最小 (${data.stroke_range[0]})`;
-                    document.getElementById('strokesMax').placeholder = `最大 (${data.stroke_range[1]})`;
+                    // 设置笔画范围占位符
+                    if (data.stroke_range && data.stroke_range.length === 2) {
+                        document.getElementById(`strokesMin${col}`).placeholder = `最小 (${data.stroke_range[0]})`;
+                        document.getElementById(`strokesMax${col}`).placeholder = `最大 (${data.stroke_range[1]})`;
+                    }
                 }
 
                 console.log('筛选选项加载完成');
@@ -396,14 +493,14 @@
         }
 
         // 搜索汉字
-        async function searchChars() {
+        async function searchChars(columnNum) {
             const params = new URLSearchParams();
 
-            const initial = document.getElementById('initial').value;
-            const final = document.getElementById('final').value;
-            const tone = document.getElementById('tone').value;
-            const strokesMin = document.getElementById('strokesMin').value;
-            const strokesMax = document.getElementById('strokesMax').value;
+            const initial = document.getElementById(`initial${columnNum}`).value;
+            const final = document.getElementById(`final${columnNum}`).value;
+            const tone = document.getElementById(`tone${columnNum}`).value;
+            const strokesMin = document.getElementById(`strokesMin${columnNum}`).value;
+            const strokesMax = document.getElementById(`strokesMax${columnNum}`).value;
 
             if (initial) params.append('initial', initial);
             if (final) params.append('final', final);
@@ -412,14 +509,14 @@
             if (strokesMax) params.append('strokes_max', strokesMax);
             params.append('limit', '100');
 
-            const resultsContainer = document.getElementById('resultsContainer');
+            const resultsContainer = document.getElementById(`resultsContainer${columnNum}`);
             resultsContainer.innerHTML = '<div class="loading">加载中...</div>';
 
             try {
                 const response = await fetch(`/api/chars?${params}`);
                 const chars = await response.json();
 
-                displayResults(chars);
+                displayResults(chars, columnNum);
             } catch (error) {
                 console.error('搜索失败:', error);
                 resultsContainer.innerHTML = '<div class="loading">搜索失败，请重试</div>';
@@ -427,9 +524,9 @@
         }
 
         // 显示结果
-        function displayResults(chars) {
-            const resultsContainer = document.getElementById('resultsContainer');
-            const resultsCount = document.getElementById('resultsCount');
+        function displayResults(chars, columnNum) {
+            const resultsContainer = document.getElementById(`resultsContainer${columnNum}`);
+            const resultsCount = document.getElementById(`resultsCount${columnNum}`);
 
             resultsCount.textContent = `共找到 ${chars.length} 个汉字`;
 
@@ -500,16 +597,16 @@
         }
 
         // 重置筛选条件
-        function resetFilters() {
-            document.getElementById('initial').value = '';
-            document.getElementById('final').value = '';
-            document.getElementById('tone').value = '';
-            document.getElementById('strokesMin').value = '';
-            document.getElementById('strokesMax').value = '';
+        function resetFilters(columnNum) {
+            document.getElementById(`initial${columnNum}`).value = '';
+            document.getElementById(`final${columnNum}`).value = '';
+            document.getElementById(`tone${columnNum}`).value = '';
+            document.getElementById(`strokesMin${columnNum}`).value = '';
+            document.getElementById(`strokesMax${columnNum}`).value = '';
 
-            document.getElementById('resultsContainer').innerHTML =
+            document.getElementById(`resultsContainer${columnNum}`).innerHTML =
                 '<div class="loading">请输入筛选条件并点击搜索按钮</div>';
-            document.getElementById('resultsCount').textContent = '共找到 0 个汉字';
+            document.getElementById(`resultsCount${columnNum}`).textContent = '共找到 0 个汉字';
         }
 
         // 页面加载时初始化
