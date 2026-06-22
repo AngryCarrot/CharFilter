@@ -41,6 +41,7 @@ class CharInfo(BaseModel):
 # 全局缓存
 _base_data_cache = None
 _detail_data_cache = None
+_poetry_cache = None
 
 
 def load_json_data():
@@ -354,6 +355,185 @@ async def get_filters():
         "tones": sorted(list(tones)),
         "stroke_range": [min(stroke_counts), max(stroke_counts)]
     }
+
+
+def load_poetry_data():
+    """加载诗词数据（带缓存）"""
+    global _poetry_cache
+    
+    # 如果已缓存，直接返回
+    if _poetry_cache is not None:
+        return _poetry_cache
+    
+    base_dir = os.path.dirname(__file__)
+    data_dir = os.path.join(base_dir, "data")
+    
+    poetry_files = [
+        "唐诗.json",
+        "宋词.json",
+        "古诗三百首.json",
+        "诗经.json",
+        "楚辞.json",
+        "乐府诗集.json",
+        "辞赋.json"
+    ]
+    
+    all_poetry = []
+    
+    for filename in poetry_files:
+        filepath = os.path.join(data_dir, filename)
+        if not os.path.exists(filepath):
+            continue
+        
+        try:
+            with open(filepath, 'r', encoding='utf-8') as f:
+                content = f.read()
+                # 解析JSON数组
+                import re
+                depth = 0
+                start = 0
+                poems_in_file = []
+                
+                for i, char in enumerate(content):
+                    if char == '{':
+                        if depth == 0:
+                            start = i
+                        depth += 1
+                    elif char == '}':
+                        depth -= 1
+                        if depth == 0:
+                            obj_str = content[start:i+1]
+                            try:
+                                poem = json.loads(obj_str)
+                                poem['_source_file'] = filename
+                                poems_in_file.append(poem)
+                            except json.JSONDecodeError:
+                                continue
+                
+                all_poetry.extend(poems_in_file)
+                print(f"加载 {filename}: {len(poems_in_file)} 首")
+        except Exception as e:
+            print(f"加载 {filename} 出错: {e}")
+    
+    _poetry_cache = all_poetry
+    print(f"总共加载 {len(all_poetry)} 首诗词")
+    return all_poetry
+
+
+def split_poetry_content(content: str, source_file: str) -> list:
+    """根据诗词类型分割内容成句子"""
+    import re
+    if not content:
+        return []
+    
+    # 辞赋按标点符号分隔（逗号、句号、问号、感叹号、分号等）
+    if source_file == "辞赋.json":
+        # 使用正则表达式分割，保留分隔符
+        sentences = re.split(r'([。？！；.!?;])', content)
+        # 重新组合句子和标点
+        result = []
+        for i in range(0, len(sentences), 2):
+            sentence = sentences[i].strip()
+            if i + 1 < len(sentences):
+                punctuation = sentences[i + 1]
+                if sentence:
+                    result.append(sentence + punctuation)
+            elif sentence:
+                result.append(sentence)
+        return [s for s in result if s.strip()]
+    else:
+        # 诗词按【。？！】分隔
+        sentences = re.split(r'([。？！])', content)
+        # 重新组合句子和标点
+        result = []
+        for i in range(0, len(sentences), 2):
+            sentence = sentences[i].strip()
+            if i + 1 < len(sentences):
+                punctuation = sentences[i + 1]
+                if sentence:
+                    result.append(sentence + punctuation)
+            elif sentence:
+                result.append(sentence)
+        return [s for s in result if s.strip()]
+
+
+def find_char_references(char: str, limit: int = 3) -> list:
+    """查找汉字在诗词中的引用，返回三句一组的完整组"""
+    poetry_data = load_poetry_data()
+    references = []
+    
+    for poem in poetry_data:
+        content = poem.get("content", "")
+        if not content or char not in content:
+            continue
+        
+        # 分割成句子
+        sentences = split_poetry_content(content, poem.get('_source_file', ''))
+        
+        # 找到包含该字的句子索引
+        matching_indices = []
+        for idx, sentence in enumerate(sentences):
+            if char in sentence:
+                matching_indices.append(idx)
+        
+        # 为每个匹配的句子，找出它所在的三句组
+        added_groups = set()
+        for idx in matching_indices:
+            # 计算三句组的起始索引（每3句为一组）
+            group_start = (idx // 3) * 3
+            group_end = min(group_start + 3, len(sentences))
+            
+            # 创建组的唯一标识
+            group_key = f"{poem.get('title', '')}_{group_start}"
+            if group_key in added_groups:
+                continue
+            
+            # 提取完整的三句组
+            group_sentences = sentences[group_start:group_end]
+            
+            # 确保是完整的三句组（如果不是最后一组且不足3句，则跳过）
+            if group_end - group_start < 3 and group_end < len(sentences):
+                continue
+            
+            reference = {
+                "title": poem.get("title", ""),
+                "author": poem.get("author", ""),
+                "dynasty": poem.get("dynasty", ""),
+                "book": poem.get("book", ""),
+                "sentences": group_sentences,
+                "full_text": "".join(group_sentences)
+            }
+            
+            references.append(reference)
+            added_groups.add(group_key)
+            
+            # 达到限制数量
+            if len(references) >= limit:
+                return references
+    
+    return references
+
+
+@app.get("/api/char-references")
+async def get_char_references(
+    char: str = Query(..., description="要查找引用的汉字"),
+    limit: int = Query(3, ge=1, le=10, description="返回的引用组数")
+):
+    """获取汉字在诗词中的引用（三句一组）"""
+    try:
+        references = find_char_references(char, limit)
+        return {
+            "char": char,
+            "references": references,
+            "total": len(references)
+        }
+    except Exception as e:
+        return {
+            "char": char,
+            "references": [],
+            "total": 0,
+            "error": str(e)
+        }
 
 
 if __name__ == "__main__":
