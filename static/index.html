@@ -373,6 +373,15 @@
             text-indent: 2em;
         }
 
+        .highlight-char {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+            box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+        }
+
         .no-results {
             text-align: center;
             padding: 60px 20px;
@@ -917,7 +926,8 @@
                         
                         const textDiv = document.createElement('div');
                         textDiv.className = 'reference-text';
-                        textDiv.textContent = ref.full_text;
+                        // 高亮显示匹配的字符
+                        textDiv.innerHTML = highlightCharInText(ref.full_text, char);
                         
                         refDiv.appendChild(metaDiv);
                         refDiv.appendChild(textDiv);
@@ -929,6 +939,17 @@
             } catch (error) {
                 console.error(`加载 "${char}" 的诗词引用失败:`, error);
             }
+        }
+
+        // 在文本中高亮显示指定字符
+        function highlightCharInText(text, char) {
+            if (!text || !char) return text;
+            
+            // 使用正则表达式全局替换，转义特殊字符
+            const escapedChar = char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const regex = new RegExp(escapedChar, 'g');
+            
+            return text.replace(regex, `<span class="highlight-char">${char}</span>`);
         }
 
         // 重置筛选条件
