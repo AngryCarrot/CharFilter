@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>汉字筛选器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', 'SimHei', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .filter-section {
+            padding: 30px;
+            background: #f8f9fa;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .filter-group label {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #495057;
+            font-size: 0.95em;
+        }
+
+        .filter-group select,
+        .filter-group input {
+            padding: 12px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+            background: white;
+        }
+
+        .filter-group select:focus,
+        .filter-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .stroke-range {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+            transform: translateY(-2px);
+        }
+
+        .results-section {
+            padding: 30px;
+        }
+
+        .results-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .results-count {
+            font-size: 1.2em;
+            color: #495057;
+            font-weight: bold;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #6c757d;
+            font-size: 1.1em;
+        }
+
+        .chars-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .char-card {
+            background: white;
+            border: 2px solid #e9ecef;
+            border-radius: 12px;
+            padding: 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .char-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .char-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+            border-color: #667eea;
+        }
+
+        .char-main {
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .char-display {
+            font-size: 3em;
+            font-weight: bold;
+            color: #667eea;
+            margin-right: 15px;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        .char-info {
+            flex: 1;
+        }
+
+        .char-pinyin {
+            font-size: 1.3em;
+            color: #495057;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+
+        .char-details {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .detail-item {
+            display: flex;
+            align-items: center;
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+
+        .detail-label {
+            font-weight: bold;
+            margin-right: 5px;
+            color: #495057;
+        }
+
+        .tone-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: bold;
+            margin-top: 5px;
+        }
+
+        .tone-1 { background: #ffeaa7; color: #d63031; }
+        .tone-2 { background: #74b9ff; color: #0984e3; }
+        .tone-3 { background: #a29bfe; color: #6c5ce7; }
+        .tone-4 { background: #fd79a8; color: #e84393; }
+        .tone-0 { background: #dfe6e9; color: #636e72; }
+
+        .char-explanation {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #e9ecef;
+            font-size: 0.85em;
+            color: #6c757d;
+            line-height: 1.6;
+            max-height: 80px;
+            overflow: hidden;
+        }
+
+        .no-results {
+            text-align: center;
+            padding: 60px 20px;
+            color: #6c757d;
+        }
+
+        .no-results-icon {
+            font-size: 4em;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .chars-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .filter-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🀄 汉字筛选器</h1>
+            <p>按照声母、韵母、声调、笔画等条件筛选常用汉字</p>
+        </div>
+
+        <div class="filter-section">
+            <div class="filter-grid">
+                <div class="filter-group">
+                    <label for="initial">声母</label>
+                    <select id="initial">
+                        <option value="">全部</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="final">韵母</label>
+                    <select id="final">
+                        <option value="">全部</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label for="tone">声调</label>
+                    <select id="tone">
+                        <option value="">全部</option>
+                        <option value="1">阴平 (第一声)</option>
+                        <option value="2">阳平 (第二声)</option>
+                        <option value="3">上声 (第三声)</option>
+                        <option value="4">去声 (第四声)</option>
+                        <option value="0">轻声</option>
+                    </select>
+                </div>
+
+                <div class="filter-group">
+                    <label>笔画数</label>
+                    <div class="stroke-range">
+                        <input type="number" id="strokesMin" placeholder="最小" min="1">
+                        <input type="number" id="strokesMax" placeholder="最大" min="1">
+                    </div>
+                </div>
+            </div>
+
+            <div class="button-group">
+                <button class="btn btn-primary" onclick="searchChars()">🔍 搜索</button>
+                <button class="btn btn-secondary" onclick="resetFilters()">🔄 重置</button>
+            </div>
+        </div>
+
+        <div class="results-section">
+            <div class="results-header">
+                <div class="results-count" id="resultsCount">共找到 0 个汉字</div>
+            </div>
+            <div id="resultsContainer">
+                <div class="loading">请输入筛选条件并点击搜索按钮</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 加载筛选选项
+        async function loadFilters() {
+            try {
+                console.log('开始加载筛选选项...');
+                const response = await fetch('/api/filters');
+                console.log('API响应状态:', response.status);
+
+                const data = await response.json();
+                console.log('API返回数据:', data);
+
+                // 填充声母选项
+                const initialSelect = document.getElementById('initial');
+                console.log('声母数量:', data.initials ? data.initials.length : 0);
+                if (data.initials && data.initials.length > 0) {
+                    data.initials.forEach(initial => {
+                        const option = document.createElement('option');
+                        option.value = initial;
+                        option.textContent = initial;
+                        initialSelect.appendChild(option);
+                    });
+                }
+
+                // 填充韵母选项
+                const finalSelect = document.getElementById('final');
+                console.log('韵母数量:', data.finals ? data.finals.length : 0);
+                if (data.finals && data.finals.length > 0) {
+                    data.finals.forEach(final => {
+                        const option = document.createElement('option');
+                        option.value = final;
+                        option.textContent = final;
+                        finalSelect.appendChild(option);
+                    });
+                }
+
+                // 设置笔画范围占位符
+                if (data.stroke_range && data.stroke_range.length === 2) {
+                    document.getElementById('strokesMin').placeholder = `最小 (${data.stroke_range[0]})`;
+                    document.getElementById('strokesMax').placeholder = `最大 (${data.stroke_range[1]})`;
+                }
+
+                console.log('筛选选项加载完成');
+            } catch (error) {
+                console.error('加载筛选选项失败:', error);
+                console.error('错误详情:', error.stack);
+            }
+        }
+
+        // 搜索汉字
+        async function searchChars() {
+            const params = new URLSearchParams();
+
+            const initial = document.getElementById('initial').value;
+            const final = document.getElementById('final').value;
+            const tone = document.getElementById('tone').value;
+            const strokesMin = document.getElementById('strokesMin').value;
+            const strokesMax = document.getElementById('strokesMax').value;
+
+            if (initial) params.append('initial', initial);
+            if (final) params.append('final', final);
+            if (tone) params.append('tone', tone);
+            if (strokesMin) params.append('strokes_min', strokesMin);
+            if (strokesMax) params.append('strokes_max', strokesMax);
+            params.append('limit', '100');
+
+            const resultsContainer = document.getElementById('resultsContainer');
+            resultsContainer.innerHTML = '<div class="loading">加载中...</div>';
+
+            try {
+                const response = await fetch(`/api/chars?${params}`);
+                const chars = await response.json();
+
+                displayResults(chars);
+            } catch (error) {
+                console.error('搜索失败:', error);
+                resultsContainer.innerHTML = '<div class="loading">搜索失败，请重试</div>';
+            }
+        }
+
+        // 显示结果
+        function displayResults(chars) {
+            const resultsContainer = document.getElementById('resultsContainer');
+            const resultsCount = document.getElementById('resultsCount');
+
+            resultsCount.textContent = `共找到 ${chars.length} 个汉字`;
+
+            if (chars.length === 0) {
+                resultsContainer.innerHTML = `
+                    <div class="no-results">
+                        <div class="no-results-icon">😕</div>
+                        <h3>没有找到符合条件的汉字</h3>
+                        <p>请尝试调整筛选条件</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const toneNames = {
+                0: '轻声',
+                1: '阴平',
+                2: '阳平',
+                3: '上声',
+                4: '去声'
+            };
+
+            const charsGrid = document.createElement('div');
+            charsGrid.className = 'chars-grid';
+
+            chars.forEach(char => {
+                const card = document.createElement('div');
+                card.className = 'char-card';
+
+                const explanationHtml = char.explanations && char.explanations.length > 0
+                    ? `<div class="char-explanation">${char.explanations[0]}</div>`
+                    : '';
+
+                card.innerHTML = `
+                    <div class="char-main">
+                        <div class="char-display">${char.char}</div>
+                        <div class="char-info">
+                            <div class="char-pinyin">${char.pinyin.join(', ')}</div>
+                            <span class="tone-badge tone-${char.tone}">${toneNames[char.tone] || '未知'}</span>
+                        </div>
+                    </div>
+                    <div class="char-details">
+                        <div class="detail-item">
+                            <span class="detail-label">笔画:</span>
+                            <span>${char.strokes}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">部首:</span>
+                            <span>${char.radicals}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">声母:</span>
+                            <span>${char.initial || '-'}</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">韵母:</span>
+                            <span>${char.final || '-'}</span>
+                        </div>
+                    </div>
+                    ${explanationHtml}
+                `;
+
+                charsGrid.appendChild(card);
+            });
+
+            resultsContainer.innerHTML = '';
+            resultsContainer.appendChild(charsGrid);
+        }
+
+        // 重置筛选条件
+        function resetFilters() {
+            document.getElementById('initial').value = '';
+            document.getElementById('final').value = '';
+            document.getElementById('tone').value = '';
+            document.getElementById('strokesMin').value = '';
+            document.getElementById('strokesMax').value = '';
+
+            document.getElementById('resultsContainer').innerHTML =
+                '<div class="loading">请输入筛选条件并点击搜索按钮</div>';
+            document.getElementById('resultsCount').textContent = '共找到 0 个汉字';
+        }
+
+        // 页面加载时初始化
+        window.addEventListener('DOMContentLoaded', () => {
+            loadFilters();
+        });
+
+        // 支持回车键搜索
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                searchChars();
+            }
+        });
+    </script>
+</body>
+</html>
