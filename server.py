@@ -5,6 +5,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 import json
 import os
+import csv
 from typing import Optional, List
 
 app = FastAPI(title="汉字筛选服务", description="按照条件筛选常用汉字并展示基本信息")
@@ -36,12 +37,18 @@ class CharInfo(BaseModel):
     frequency: int = 0
     structure: str = ""
     explanations: List[str] = []
+    wuxing: Optional[str] = None  # 五行属性: 金/木/水/火/土
+    excluded: bool = False  # 是否在排除列表(data/exclude.txt)中
 
 
 # 全局缓存
 _base_data_cache = None
 _detail_data_cache = None
 _poetry_cache = None
+_wuxing_cache = None
+
+# 排除字文件路径 (每行一个汉字)
+EXCLUDE_FILE = os.path.join(os.path.dirname(__file__), "data", "exclude.txt")
 
 
 def load_json_data():
@@ -126,6 +133,93 @@ def load_json_data():
     _detail_data_cache = detail_data
     
     return base_data, detail_data
+
+
+def load_wuxing_data() -> dict:
+    """加载五行信息CSV（带缓存），返回 汉字 -> 五行 的映射字典"""
+    global _wuxing_cache
+
+    # 如果已缓存，直接返回
+    if _wuxing_cache is not None:
+        return _wuxing_cache
+
+    base_dir = os.path.dirname(__file__)
+    csv_file = os.path.join(base_dir, "data", "五行信息.csv")
+
+    wuxing_map = {}
+    print(f"加载五行数据: {csv_file}")
+
+    if not os.path.exists(csv_file):
+        print(f"警告: 五行数据文件不存在: {csv_file}")
+        _wuxing_cache = wuxing_map
+        return wuxing_map
+
+    try:
+        with open(csv_file, 'r', encoding='utf-8-sig') as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                word = (row.get("word") or "").strip()
+                wuxing = (row.get("wuxing") or "").strip()
+                if word and wuxing:
+                    wuxing_map[word] = wuxing
+    except Exception as e:
+        print(f"加载五行数据出错: {e}")
+        _wuxing_cache = wuxing_map
+        return wuxing_map
+
+    _wuxing_cache = wuxing_map
+    print(f"五行数据加载完成，共 {len(wuxing_map)} 个汉字")
+    return wuxing_map
+
+
+def load_excluded_chars() -> set:
+    """加载排除字集合（每行一个汉字）"""
+    if not os.path.exists(EXCLUDE_FILE):
+        return set()
+
+    excluded = set()
+    try:
+        with open(EXCLUDE_FILE, 'r', encoding='utf-8') as f:
+            for line in f:
+                item = line.strip()
+                if item:
+                    excluded.add(item)
+    except Exception as e:
+        print(f"加载排除字数据出错: {e}")
+    return excluded
+
+
+def save_excluded_chars(chars: set) -> None:
+    """将排除字集合写入文件（每行一个）"""
+    os.makedirs(os.path.dirname(EXCLUDE_FILE), exist_ok=True)
+    try:
+        with open(EXCLUDE_FILE, 'w', encoding='utf-8') as f:
+            for item in sorted(chars):
+                f.write(item + "\n")
+    except Exception as e:
+        print(f"保存排除字数据出错: {e}")
+
+
+def add_excluded_char(char: str) -> bool:
+    """添加一个排除字，返回是否为新添加"""
+    if not char:
+        return False
+    excluded = load_excluded_chars()
+    if char in excluded:
+        return False
+    excluded.add(char)
+    save_excluded_chars(excluded)
+    return True
+
+
+def remove_excluded_char(char: str) -> bool:
+    """移除一个排除字，返回是否移除成功"""
+    excluded = load_excluded_chars()
+    if char not in excluded:
+        return False
+    excluded.discard(char)
+    save_excluded_chars(excluded)
+    return True
 
 
 def classify_initial(initial: str) -> str:
@@ -241,10 +335,13 @@ async def get_chars(
     tone: Optional[int] = Query(None, description="声调: 1-阴平, 2-阳平, 3-上声, 4-去声, 0-轻声"),
     strokes_min: Optional[int] = Query(None, description="最小笔画数"),
     strokes_max: Optional[int] = Query(None, description="最大笔画数"),
-    limit: int = Query(100, ge=1, le=1000, description="返回数量限制")
+    polyphone: Optional[str] = Query(None, description="多音字筛选: 1-多音字, 0-非多音字(音调数量超过1个即为多音字)"),
+    limit: int = Query(100, ge=1, le=2000, description="返回数量限制"),
+    show_excluded: int = Query(0, ge=0, le=1, description="1-显示排除字(不过滤), 0-隐藏排除字(默认)")
 ):
     """根据条件筛选汉字"""
     base_data, detail_data = load_json_data()
+    wuxing_map = load_wuxing_data()
     
     # 创建详细信息索引
     detail_index = {item["char"]: item for item in detail_data}
@@ -256,6 +353,9 @@ async def get_chars(
     results = []
     count = 0
     
+    # 加载排除字集合
+    excluded_set = load_excluded_chars()
+    
     for item in base_data:
         if count >= limit:
             break
@@ -263,6 +363,11 @@ async def get_chars(
         char = item.get("char", "")
         pinyin_list = item.get("pinyin", [])
         strokes = item.get("strokes", 0)
+        
+        # 排除字过滤 (show_excluded=1 表示"显示排除字"，即不过滤)
+        is_excluded = char in excluded_set
+        if is_excluded and show_excluded == 0:
+            continue
         
         # 笔画数筛选
         if strokes_min is not None and strokes < strokes_min:
@@ -298,6 +403,16 @@ async def get_chars(
         if tone is not None and parsed["tone"] != tone:
             continue
         
+        # 多音字筛选(根据音调数量判断,超过1个音调即为多音字)
+        if polyphone is not None:
+            # 统计该字所有读音中不同的声调数量
+            tone_set = set()
+            for p in pinyin_list:
+                tone_set.add(parse_pinyin(p)["tone"])
+            is_polyphone = len(tone_set) > 1
+            if (polyphone == "1" and not is_polyphone) or (polyphone == "0" and is_polyphone):
+                continue
+        
         # 获取释义
         explanations = []
         if char in detail_index:
@@ -319,7 +434,9 @@ async def get_chars(
             final_group=classify_final(parsed["final"]),
             frequency=item.get("frequency", 0),
             structure=item.get("structure", ""),
-            explanations=explanations[:3]  # 只取前3个释义
+            explanations=explanations[:3],  # 只取前3个释义
+            wuxing=wuxing_map.get(char, ""),
+            excluded=is_excluded
         )
         
         results.append(char_info)
@@ -534,6 +651,29 @@ async def get_char_references(
             "total": 0,
             "error": str(e)
         }
+
+
+@app.get("/api/exclude")
+async def get_exclude_list():
+    """获取当前排除字列表"""
+    chars = sorted(load_excluded_chars())
+    return {"chars": chars, "count": len(chars)}
+
+
+@app.post("/api/exclude/{char}")
+async def add_exclude(char: str):
+    """添加一个排除字"""
+    added = add_excluded_char(char)
+    chars = sorted(load_excluded_chars())
+    return {"char": char, "added": added, "chars": chars, "count": len(chars)}
+
+
+@app.delete("/api/exclude/{char}")
+async def remove_exclude(char: str):
+    """移除一个排除字"""
+    removed = remove_excluded_char(char)
+    chars = sorted(load_excluded_chars())
+    return {"char": char, "removed": removed, "chars": chars, "count": len(chars)}
 
 
 if __name__ == "__main__":

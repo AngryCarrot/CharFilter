@@ -14,4 +14,7 @@ wheels/
 .idea
 
 # data
+data/
 *.json
+*.txt
+*.csv

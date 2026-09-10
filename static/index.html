@@ -328,6 +328,35 @@
         .tone-4 { background: #fd79a8; color: #e84393; }
         .tone-0 { background: #dfe6e9; color: #636e72; }
 
+        .char-badges {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+            margin-top: 5px;
+        }
+
+        .char-badges .tone-badge,
+        .char-badges .wuxing-badge {
+            margin-top: 0;
+        }
+
+        .wuxing-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        /* 五行配色: 金-黄/白, 木-绿, 水-蓝/黑, 火-红, 土-棕 */
+        .wuxing-金 { background: #fff3cd; color: #b8860b; }
+        .wuxing-木 { background: #d4edda; color: #1e7e34; }
+        .wuxing-水 { background: #cce5ff; color: #0056b3; }
+        .wuxing-火 { background: #f8d7da; color: #c82333; }
+        .wuxing-土 { background: #e2d5c9; color: #795548; }
+        .wuxing-unknown { background: #e9ecef; color: #6c757d; }
+
         .char-explanation {
             margin-top: 12px;
             padding-top: 12px;
@@ -380,6 +409,56 @@
             border-radius: 3px;
             font-weight: bold;
             box-shadow: 0 2px 4px rgba(102, 126, 234, 0.3);
+        }
+
+        /* ===== 排除字功能样式 ===== */
+        .btn-exclude-toggle {
+            background: #495057;
+            color: white;
+        }
+
+        .btn-exclude-toggle:hover {
+            background: #343a40;
+        }
+
+        .btn-exclude-toggle.active {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+
+        .exclude-btn {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            padding: 4px 10px;
+            border: 1px solid #dee2e6;
+            border-radius: 6px;
+            background: white;
+            color: #6c757d;
+            font-size: 0.75em;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            z-index: 1;
+        }
+
+        .exclude-btn:hover {
+            border-color: #f5576c;
+            color: #f5576c;
+            background: #fff0f1;
+        }
+
+        .exclude-btn.excluded {
+            background: linear-gradient(135deg, #f5576c 0%, #e84393 100%);
+            color: white;
+            border-color: transparent;
+        }
+
+        .char-card.excluded {
+            border-color: #f5576c;
+        }
+
+        .char-card.excluded::before {
+            background: linear-gradient(135deg, #f5576c 0%, #e84393 100%);
         }
 
         .no-results {
@@ -469,6 +548,15 @@
                         </div>
 
                         <div class="filter-group">
+                            <label for="polyphone1">多音字（音调数量）</label>
+                            <select id="polyphone1">
+                                <option value="">全部</option>
+                                <option value="1">多音字（音调>1）</option>
+                                <option value="0">非多音字</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
                             <label>笔画数</label>
                             <div class="stroke-range">
                                 <input type="number" id="strokesMin1" placeholder="最小" min="1">
@@ -481,6 +569,7 @@
                         <button class="btn btn-primary" onclick="searchChars(1)">🔍 搜索</button>
                         <button class="btn refresh-btn" onclick="refreshBatch(1)" style="display:none;" id="refreshBtn1">🔄 换一批</button>
                         <button class="btn btn-secondary" onclick="resetFilters(1)">🔄 重置</button>
+                        <button class="btn btn-exclude-toggle" id="excludeToggleBtn1" onclick="toggleShowExcluded(1)">🙈 不显示排除字</button>
                     </div>
                 </div>
 
@@ -541,6 +630,15 @@
                         </div>
 
                         <div class="filter-group">
+                            <label for="polyphone2">多音字（音调数量）</label>
+                            <select id="polyphone2">
+                                <option value="">全部</option>
+                                <option value="1">多音字（音调>1）</option>
+                                <option value="0">非多音字</option>
+                            </select>
+                        </div>
+
+                        <div class="filter-group">
                             <label>笔画数</label>
                             <div class="stroke-range">
                                 <input type="number" id="strokesMin2" placeholder="最小" min="1">
@@ -553,6 +651,7 @@
                         <button class="btn btn-primary" onclick="searchChars(2)">🔍 搜索</button>
                         <button class="btn refresh-btn" onclick="refreshBatch(2)" style="display:none;" id="refreshBtn2">🔄 换一批</button>
                         <button class="btn btn-secondary" onclick="resetFilters(2)">🔄 重置</button>
+                        <button class="btn btn-exclude-toggle" id="excludeToggleBtn2" onclick="toggleShowExcluded(2)">🙈 不显示排除字</button>
                     </div>
                 </div>
 
@@ -584,6 +683,90 @@
             1: null,
             2: null
         };
+
+        // 存储每列的"显示排除字"开关状态 (false=隐藏排除字, true=显示排除字)
+        const showExcludedState = {
+            1: false,
+            2: false
+        };
+
+        // 当前排除字集合（从 /api/exclude 加载）
+        let excludedChars = new Set();
+
+        // 同步更新按钮文字与激活样式
+        function updateExcludeToggleBtn(columnNum) {
+            const btn = document.getElementById(`excludeToggleBtn${columnNum}`);
+            if (!btn) return;
+            if (showExcludedState[columnNum]) {
+                btn.textContent = '👁️ 显示排除字';
+                btn.classList.add('active');
+            } else {
+                btn.textContent = '🙈 不显示排除字';
+                btn.classList.remove('active');
+            }
+        }
+
+        // 切换"显示/不显示排除字"并重新搜索
+        async function toggleShowExcluded(columnNum) {
+            showExcludedState[columnNum] = !showExcludedState[columnNum];
+            updateExcludeToggleBtn(columnNum);
+
+            const sp = lastSearchParams[columnNum];
+            if (sp) {
+                // 有搜索历史：清空已显示集合，重新搜索（排除集合可能已变化）
+                displayedChars[columnNum].clear();
+                await searchChars(columnNum);
+            } else {
+                // 无搜索历史：如果改为显示排除字，则直接展示已排除的字
+                if (showExcludedState[columnNum]) {
+                    await fetchAndShowExcludedOnly(columnNum);
+                } else {
+                    resetFilters(columnNum);
+                }
+            }
+        }
+
+        // 加载排除字列表
+        async function loadExcludedChars() {
+            try {
+                const response = await fetch('/api/exclude');
+                const data = await response.json();
+                excludedChars = new Set(data.chars || []);
+                // 首次加载时，如果某列为"显示排除字"状态，刷新对应结果
+                for (const col of [1, 2]) {
+                    if (showExcludedState[col] && lastSearchParams[col]) {
+                        displayedChars[col].clear();
+                        searchChars(col);
+                    }
+                }
+            } catch (error) {
+                console.error('加载排除字列表失败:', error);
+            }
+        }
+
+        // 仅展示当前排除的字
+        async function fetchAndShowExcludedOnly(columnNum) {
+            const resultsContainer = document.getElementById(`resultsContainer${columnNum}`);
+            resultsContainer.innerHTML = '<div class="loading">加载中...</div>';
+
+            try {
+                const params = new URLSearchParams();
+                params.append('limit', '2000');
+                params.append('show_excluded', '1');
+
+                const response = await fetch(`/api/chars?${params}`);
+                const allChars = await response.json();
+
+                // 只保留在排除列表中的字
+                const excludedOnly = allChars.filter(c => excludedChars.has(c.char));
+                displayedChars[columnNum].clear();
+                excludedOnly.forEach(c => displayedChars[columnNum].add(c.char));
+                displayResults(excludedOnly, columnNum);
+            } catch (error) {
+                console.error('加载排除字失败:', error);
+                resultsContainer.innerHTML = '<div class="loading">加载失败，请重试</div>';
+            }
+        }
 
         // 加载筛选选项
         async function loadFilters() {
@@ -679,6 +862,7 @@
             const initial = document.getElementById(`initial${columnNum}`).value;
             const final = document.getElementById(`final${columnNum}`).value;
             const tone = document.getElementById(`tone${columnNum}`).value;
+            const polyphone = document.getElementById(`polyphone${columnNum}`).value;
             const strokesMin = document.getElementById(`strokesMin${columnNum}`).value;
             const strokesMax = document.getElementById(`strokesMax${columnNum}`).value;
 
@@ -691,9 +875,12 @@
             if (initialGroupsSelected.length > 0) params.append('initial_groups', initialGroupsSelected.join(','));
             if (finalGroupsSelected.length > 0) params.append('final_groups', finalGroupsSelected.join(','));
             if (tone) params.append('tone', tone);
+            if (polyphone) params.append('polyphone', polyphone);
             if (strokesMin) params.append('strokes_min', strokesMin);
             if (strokesMax) params.append('strokes_max', strokesMax);
-            params.append('limit', '100');
+            params.append('limit', '2000');
+            // 排除字过滤: 0=不显示排除字(默认), 1=显示排除字
+            params.append('show_excluded', showExcludedState[columnNum] ? '1' : '0');
 
             // 如果不是刷新操作，清空已显示的汉字集合
             if (!isRefresh) {
@@ -705,6 +892,7 @@
                     initialGroups: initialGroupsSelected,
                     finalGroups: finalGroupsSelected,
                     tone,
+                    polyphone,
                     strokesMin,
                     strokesMax
                 };
@@ -752,10 +940,13 @@
                 if (sp.initialGroups && sp.initialGroups.length > 0) params.append('initial_groups', sp.initialGroups.join(','));
                 if (sp.finalGroups && sp.finalGroups.length > 0) params.append('final_groups', sp.finalGroups.join(','));
                 if (sp.tone) params.append('tone', sp.tone);
+                if (sp.polyphone) params.append('polyphone', sp.polyphone);
                 if (sp.strokesMin) params.append('strokes_min', sp.strokesMin);
                 if (sp.strokesMax) params.append('strokes_max', sp.strokesMax);
                 // 增加limit以获取更多数据
-                params.append('limit', '200');
+                params.append('limit', '2000');
+                // 同步当前的"显示排除字"状态
+                params.append('show_excluded', showExcludedState[columnNum] ? '1' : '0');
 
                 const response = await fetch(`/api/chars?${params}`);
                 const allChars = await response.json();
@@ -861,6 +1052,11 @@
             resultsContainer.appendChild(charsGrid);
         }
 
+        // 判断某个汉字当前是否已被排除
+        function isCharExcluded(char) {
+            return excludedChars.has(char);
+        }
+
         // 创建汉字卡片
         function createCharCard(char, toneNames) {
             const card = document.createElement('div');
@@ -870,12 +1066,31 @@
                 ? `<div class="char-explanation">${char.explanations[0]}</div>`
                 : '';
 
+            const wuxing = char.wuxing || '';
+            const wuxingHtml = wuxing
+                ? `<span class="wuxing-badge wuxing-${wuxing}">五行 · ${wuxing}</span>`
+                : '';
+
+            // 排除状态（以当前全局集合为准，若后端显式返回则优先）
+            const isExcluded = char.excluded === true || isCharExcluded(char.char);
+            if (isExcluded) {
+                card.classList.add('excluded');
+            }
+
+            const excludeBtnText = isExcluded ? '✓ 已排除' : '✕ 排除';
+            const excludeBtnClass = isExcluded ? 'exclude-btn excluded' : 'exclude-btn';
+            const displayChar = escapeHtml(char.char);
+
             card.innerHTML = `
+                <button class="${excludeBtnClass}" onclick="excludeChar('${displayChar}', this)">${excludeBtnText}</button>
                 <div class="char-main">
-                    <div class="char-display">${char.char}</div>
+                    <div class="char-display">${displayChar}</div>
                     <div class="char-info">
                         <div class="char-pinyin">${char.pinyin.join(', ')}</div>
-                        <span class="tone-badge tone-${char.tone}">${toneNames[char.tone] || '未知'}</span>
+                        <div class="char-badges">
+                            <span class="tone-badge tone-${char.tone}">${toneNames[char.tone] || '未知'}</span>
+                            ${wuxingHtml}
+                        </div>
                     </div>
                 </div>
                 <div class="char-details">
@@ -897,13 +1112,95 @@
                     </div>
                 </div>
                 ${explanationHtml}
-                <div class="char-references" id="ref-${char.char}" style="display:none;">
+                <div class="char-references" id="ref-${displayChar}" style="display:none;">
                     <div class="references-title">📖 诗词引用</div>
                     <div class="references-content"></div>
                 </div>
             `;
 
             return card;
+        }
+
+        // HTML转义，避免特殊字符在onclick内导致问题
+        function escapeHtml(str) {
+            if (!str) return '';
+            const div = document.createElement('div');
+            div.appendChild(document.createTextNode(String(str)));
+            return div.innerHTML;
+        }
+
+        // 排除/取消排除某个汉字
+        async function excludeChar(char, btnElement) {
+            const currentlyExcluded = excludedChars.has(char);
+
+            // 若已在排除列表中（正被显示），则从排除列表中移除
+            if (currentlyExcluded) {
+                try {
+                    const response = await fetch(`/api/exclude/${encodeURIComponent(char)}`, { method: 'DELETE' });
+                    const data = await response.json();
+                    if (!data.removed) {
+                        alert(`移除排除失败: ${char}`);
+                        return;
+                    }
+                    excludedChars = new Set(data.chars || []);
+                } catch (error) {
+                    console.error('移除排除字失败:', error);
+                    alert('移除排除字失败，请重试');
+                    return;
+                }
+            } else {
+                try {
+                    const response = await fetch(`/api/exclude/${encodeURIComponent(char)}`, { method: 'POST' });
+                    const data = await response.json();
+                    excludedChars = new Set(data.chars || []);
+                } catch (error) {
+                    console.error('添加排除字失败:', error);
+                    alert('添加排除字失败，请重试');
+                    return;
+                }
+            }
+
+            // 若处于"不显示排除字"模式，添加排除后将该卡片从页面移除
+            if (!currentlyExcluded && !showExcludedState[getColumnOfElement(btnElement)]) {
+                const card = btnElement.closest('.char-card');
+                if (card) {
+                    card.remove();
+                    updateCountAfterRemoval(getColumnOfElement(btnElement));
+                }
+                return;
+            }
+
+            // 更新按钮与卡片样式
+            const btn = btnElement;
+            const isExcludedNow = excludedChars.has(char);
+            const card = btn.closest('.char-card');
+
+            if (isExcludedNow) {
+                btn.textContent = '✓ 已排除';
+                btn.classList.add('excluded');
+                if (card) card.classList.add('excluded');
+            } else {
+                btn.textContent = '✕ 排除';
+                btn.classList.remove('excluded');
+                if (card) card.classList.remove('excluded');
+            }
+        }
+
+        // 获取按钮所属的列号
+        function getColumnOfElement(el) {
+            // 通过向上查找所在 column 的 id 判断
+            let node = el;
+            while (node && node.id && !/^column[12]$/.test(node.id)) {
+                node = node.parentElement;
+            }
+            return node && node.id ? parseInt(node.id.replace('column', ''), 10) : 1;
+        }
+
+        // 卡片移除后更新计数
+        function updateCountAfterRemoval(columnNum) {
+            const resultsCount = document.getElementById(`resultsCount${columnNum}`);
+            const currentCount = parseInt(resultsCount.textContent.match(/\d+/)[0]);
+            resultsCount.textContent = `共找到 ${Math.max(0, currentCount - 1)} 个汉字`;
         }
 
         // 加载汉字的诗词引用
@@ -957,6 +1254,7 @@
             document.getElementById(`initial${columnNum}`).value = '';
             document.getElementById(`final${columnNum}`).value = '';
             document.getElementById(`tone${columnNum}`).value = '';
+            document.getElementById(`polyphone${columnNum}`).value = '';
             document.getElementById(`strokesMin${columnNum}`).value = '';
             document.getElementById(`strokesMax${columnNum}`).value = '';
 
@@ -970,9 +1268,13 @@
             // 清空已显示的汉字和搜索参数
             displayedChars[columnNum].clear();
             lastSearchParams[columnNum] = null;
+            // 复位排除显示状态
+            showExcludedState[columnNum] = false;
+            updateExcludeToggleBtn(columnNum);
             
             // 隐藏换一批按钮
             document.getElementById(`refreshBtn${columnNum}`).style.display = 'none';
+            document.getElementById(`excludeToggleBtn${columnNum}`).style.display = 'inline-block';
 
             document.getElementById(`resultsContainer${columnNum}`).innerHTML =
                 '<div class="loading">请输入筛选条件并点击搜索按钮</div>';
@@ -982,6 +1284,7 @@
         // 页面加载时初始化
         window.addEventListener('DOMContentLoaded', () => {
             loadFilters();
+            loadExcludedChars();
         });
 
         // 支持回车键搜索
