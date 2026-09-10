@@ -649,11 +649,12 @@
                             </select>
                         </div>
 
-                        <div class="filter-group">
-                            <label>声母类型（多选）</label>
-                            <div class="checkbox-group" id="initialGroup1">
+                        <div class="filter-group" style="grid-column: 1 / -1;">
+                            <label>声母类型 / 具体声母（多选）</label>
+                            <div class="final-tree" id="initialTree1">
                                 <!-- 动态生成 -->
                             </div>
+                            <div class="final-tree-summary" id="initialSummary1"></div>
                         </div>
 
                         <div class="filter-group">
@@ -732,11 +733,12 @@
                             </select>
                         </div>
 
-                        <div class="filter-group">
-                            <label>声母类型（多选）</label>
-                            <div class="checkbox-group" id="initialGroup2">
+                        <div class="filter-group" style="grid-column: 1 / -1;">
+                            <label>声母类型 / 具体声母（多选）</label>
+                            <div class="final-tree" id="initialTree2">
                                 <!-- 动态生成 -->
                             </div>
+                            <div class="final-tree-summary" id="initialSummary2"></div>
                         </div>
 
                         <div class="filter-group">
@@ -809,8 +811,9 @@
         const initialGroups = ['唇音', '舌尖音', '舌根音', '舌面音', '舌尖后音', '舌尖前音', '零声母'];
         // 韵母类型（呼）定义，顺序用于展示
         const finalGroups = ['开口呼', '齐齿呼', '合口呼', '撮口呼'];
-        // 由 /api/filters 返回：韵母类型 -> 具体音节列表
+        // 由 /api/filters 返回：类型 -> 具体成员列表
         let finalGroupMap = {};
+        let initialGroupMap = {};
 
         // 存储每列的已显示汉字集合（用于去重）
         const displayedChars = {
@@ -944,11 +947,11 @@
                         });
                     }
 
-                    // 初始化声母组别复选框
-                    initCheckboxGroup(`initialGroup${col}`, initialGroups);
+                    // 初始化声母类型 / 声母树
+                    initTree('initial', col, data.initials_by_group || {});
 
                     // 初始化韵母类型 / 音节树
-                    initFinalTree(col, data.finals_by_group || {});
+                    initTree('final', col, data.finals_by_group || {});
 
                     // 设置笔画范围占位符
                     if (data.stroke_range && data.stroke_range.length === 2) {
@@ -988,21 +991,54 @@
             });
         }
 
-        // 初始化韵母类型 -> 音节 树形多选
-        function initFinalTree(columnNum, groupMap) {
-            finalGroupMap = groupMap || {};
-            const container = document.getElementById(`finalTree${columnNum}`);
+        // ===== 通用「类型 -> 具体成员」树形多选（声母 / 韵母共用） =====
+        // kind: 'initial' | 'final'
+        const TREE_CONFIGS = {
+            initial: {
+                groupsOrder: initialGroups,
+                treeId: col => `initialTree${col}`,
+                summaryId: col => `initialSummary${col}`,
+                emptyText: '未选择具体声母（不限制声母）',
+                unit: '声母',
+                emptyLabel: '∅ 零声母'
+            },
+            final: {
+                groupsOrder: finalGroups,
+                treeId: col => `finalTree${col}`,
+                summaryId: col => `finalSummary${col}`,
+                emptyText: '未选择具体音节（不限制韵母）',
+                unit: '音节',
+                emptyLabel: '∅'
+            }
+        };
+
+        function getTreeContext(kind, columnNum) {
+            const cfg = TREE_CONFIGS[kind];
+            const container = document.getElementById(cfg.treeId(columnNum));
+            return { cfg, container };
+        }
+
+        // 初始化树形多选
+        function initTree(kind, columnNum, groupMap) {
+            const { cfg, container } = getTreeContext(kind, columnNum);
             if (!container) return;
+
+            if (kind === 'initial') {
+                initialGroupMap = groupMap || {};
+            } else {
+                finalGroupMap = groupMap || {};
+            }
+            const map = groupMap || {};
 
             container.innerHTML = '';
 
-            const orderedGroups = finalGroups.filter(g => (finalGroupMap[g] || []).length > 0)
-                .concat(Object.keys(finalGroupMap).filter(g => !finalGroups.includes(g)));
+            const orderedGroups = cfg.groupsOrder.filter(g => (map[g] || []).length > 0)
+                .concat(Object.keys(map).filter(g => !cfg.groupsOrder.includes(g)));
 
-            // 默认展开所有类型，便于快速查看与选择具体音节
+            // 默认展开所有类型，便于快速查看与选择具体成员
             orderedGroups.forEach(group => {
-                const finals = finalGroupMap[group] || [];
-                if (finals.length === 0) return;
+                const members = map[group] || [];
+                if (members.length === 0) return;
 
                 const groupEl = document.createElement('div');
                 groupEl.className = 'final-tree-group expanded';
@@ -1029,9 +1065,10 @@
                 groupCheckbox.className = 'final-group-checkbox';
                 groupCheckbox.value = group;
                 groupCheckbox.addEventListener('change', () => {
-                    const childBoxes = groupEl.querySelectorAll('.final-chip input[type="checkbox"]');
-                    childBoxes.forEach(cb => { cb.checked = groupCheckbox.checked; });
-                    updateFinalTreeState(columnNum);
+                    groupEl.querySelectorAll('.final-chip-checkbox').forEach(cb => {
+                        cb.checked = groupCheckbox.checked;
+                    });
+                    updateTreeState(kind, columnNum);
                 });
 
                 const groupText = document.createElement('span');
@@ -1039,7 +1076,7 @@
 
                 const groupCount = document.createElement('span');
                 groupCount.className = 'group-count';
-                groupCount.textContent = `(${finals.length})`;
+                groupCount.textContent = `(${members.length})`;
 
                 groupLabel.appendChild(groupCheckbox);
                 groupLabel.appendChild(groupText);
@@ -1049,23 +1086,23 @@
                 head.appendChild(groupLabel);
                 groupEl.appendChild(head);
 
-                // 音节 chip
+                // 成员 chip
                 const children = document.createElement('div');
                 children.className = 'final-tree-children';
 
-                finals.forEach(final => {
+                members.forEach(member => {
                     const chip = document.createElement('label');
                     chip.className = 'final-chip';
 
                     const cb = document.createElement('input');
                     cb.type = 'checkbox';
                     cb.className = 'final-chip-checkbox';
-                    cb.value = final;
+                    cb.value = member;
                     cb.dataset.group = group;
-                    cb.addEventListener('change', () => updateFinalTreeState(columnNum));
+                    cb.addEventListener('change', () => updateTreeState(kind, columnNum));
 
                     const text = document.createElement('span');
-                    text.textContent = final;
+                    text.textContent = member === '' ? cfg.emptyLabel : member;
 
                     chip.appendChild(cb);
                     chip.appendChild(text);
@@ -1080,35 +1117,37 @@
             const actions = document.createElement('div');
             actions.className = 'final-tree-actions';
             actions.innerHTML = `
-                <button type="button" onclick="expandAllFinalGroups(${columnNum})">全部展开</button>
-                <button type="button" onclick="collapseAllFinalGroups(${columnNum})">全部收起</button>
-                <button type="button" onclick="clearFinalTree(${columnNum})">清空选择</button>
+                <button type="button" onclick="treeExpandAll('${kind}', ${columnNum})">全部展开</button>
+                <button type="button" onclick="treeCollapseAll('${kind}', ${columnNum})">全部收起</button>
+                <button type="button" onclick="clearTree('${kind}', ${columnNum})">清空选择</button>
             `;
             container.appendChild(actions);
 
-            updateFinalTreeState(columnNum);
+            updateTreeState(kind, columnNum);
         }
 
-        function expandAllFinalGroups(columnNum) {
-            document.querySelectorAll(`#finalTree${columnNum} .final-tree-group`)
-                .forEach(g => g.classList.add('expanded'));
+        function treeExpandAll(kind, columnNum) {
+            const { container } = getTreeContext(kind, columnNum);
+            if (!container) return;
+            container.querySelectorAll('.final-tree-group').forEach(g => g.classList.add('expanded'));
         }
 
-        function collapseAllFinalGroups(columnNum) {
-            document.querySelectorAll(`#finalTree${columnNum} .final-tree-group`)
-                .forEach(g => g.classList.remove('expanded'));
+        function treeCollapseAll(kind, columnNum) {
+            const { container } = getTreeContext(kind, columnNum);
+            if (!container) return;
+            container.querySelectorAll('.final-tree-group').forEach(g => g.classList.remove('expanded'));
         }
 
-        function clearFinalTree(columnNum) {
-            const container = document.getElementById(`finalTree${columnNum}`);
+        function clearTree(kind, columnNum) {
+            const { container } = getTreeContext(kind, columnNum);
             if (!container) return;
             container.querySelectorAll('input[type="checkbox"]').forEach(cb => { cb.checked = false; });
-            updateFinalTreeState(columnNum);
+            updateTreeState(kind, columnNum);
         }
 
         // 同步组头勾选状态、chip 高亮与摘要
-        function updateFinalTreeState(columnNum) {
-            const container = document.getElementById(`finalTree${columnNum}`);
+        function updateTreeState(kind, columnNum) {
+            const { cfg, container } = getTreeContext(kind, columnNum);
             if (!container) return;
 
             container.querySelectorAll('.final-tree-group').forEach(groupEl => {
@@ -1127,28 +1166,29 @@
                 });
             });
 
-            const summary = document.getElementById(`finalSummary${columnNum}`);
+            const summary = document.getElementById(cfg.summaryId(columnNum));
             if (summary) {
-                const selectedFinals = getSelectedFinalFinals(columnNum);
-                const selectedGroups = getSelectedFinalGroups(columnNum);
-                if (selectedFinals.length === 0) {
-                    summary.textContent = '未选择具体音节（不限制韵母）';
+                const values = getSelectedTreeValues(kind, columnNum);
+                const groups = getSelectedTreeGroups(kind, columnNum);
+                if (values.length === 0) {
+                    summary.textContent = cfg.emptyText;
                 } else {
-                    summary.textContent = `已选 ${selectedGroups.length} 个类型 / ${selectedFinals.length} 个音节：${selectedFinals.join('、')}`;
+                    const shown = values.map(v => (v === '' ? cfg.emptyLabel : v));
+                    summary.textContent = `已选 ${groups.length} 个类型 / ${values.length} 个${cfg.unit}：${shown.join('、')}`;
                 }
             }
         }
 
-        // 获取选中韵母类型（组头全选）
-        function getSelectedFinalGroups(columnNum) {
-            const container = document.getElementById(`finalTree${columnNum}`);
+        // 获取选中的类型（组头全选）
+        function getSelectedTreeGroups(kind, columnNum) {
+            const { container } = getTreeContext(kind, columnNum);
             if (!container) return [];
             return Array.from(container.querySelectorAll('.final-group-checkbox:checked')).map(cb => cb.value);
         }
 
-        // 获取选中的具体音节
-        function getSelectedFinalFinals(columnNum) {
-            const container = document.getElementById(`finalTree${columnNum}`);
+        // 获取选中的具体成员（声母或韵母音节）
+        function getSelectedTreeValues(kind, columnNum) {
+            const { container } = getTreeContext(kind, columnNum);
             if (!container) return [];
             return Array.from(container.querySelectorAll('.final-chip-checkbox:checked')).map(cb => cb.value);
         }
@@ -1171,15 +1211,17 @@
             const strokesMin = document.getElementById(`strokesMin${columnNum}`).value;
             const strokesMax = document.getElementById(`strokesMax${columnNum}`).value;
 
-            // 获取选中的声母组别、韵母类型及其具体音节
-            const initialGroupsSelected = getCheckedValues(`initialGroup${columnNum}`);
-            const finalGroupsSelected = getSelectedFinalGroups(columnNum);
-            const finalsSelected = getSelectedFinalFinals(columnNum);
+            // 获取选中的声母类型/具体声母、韵母类型/具体音节
+            const initialGroupsSelected = getSelectedTreeGroups('initial', columnNum);
+            const initialsSelected = getSelectedTreeValues('initial', columnNum);
+            const finalGroupsSelected = getSelectedTreeGroups('final', columnNum);
+            const finalsSelected = getSelectedTreeValues('final', columnNum);
 
             if (initial) params.append('initial', initial);
             if (final) params.append('final', final);
             if (initialGroupsSelected.length > 0) params.append('initial_groups', initialGroupsSelected.join(','));
             if (finalGroupsSelected.length > 0) params.append('final_groups', finalGroupsSelected.join(','));
+            if (initialsSelected.length > 0) params.append('initials', initialsSelected.join(','));
             if (finalsSelected.length > 0) params.append('finals', finalsSelected.join(','));
             if (tone) params.append('tone', tone);
             if (polyphone) params.append('polyphone', polyphone);
@@ -1197,6 +1239,7 @@
                     initial,
                     final,
                     initialGroups: initialGroupsSelected,
+                    initials: initialsSelected,
                     finalGroups: finalGroupsSelected,
                     finals: finalsSelected,
                     tone,
@@ -1247,6 +1290,7 @@
                 if (sp.final) params.append('final', sp.final);
                 if (sp.initialGroups && sp.initialGroups.length > 0) params.append('initial_groups', sp.initialGroups.join(','));
                 if (sp.finalGroups && sp.finalGroups.length > 0) params.append('final_groups', sp.finalGroups.join(','));
+                if (sp.initials && sp.initials.length > 0) params.append('initials', sp.initials.join(','));
                 if (sp.finals && sp.finals.length > 0) params.append('finals', sp.finals.join(','));
                 if (sp.tone) params.append('tone', sp.tone);
                 if (sp.polyphone) params.append('polyphone', sp.polyphone);
@@ -1567,12 +1611,9 @@
             document.getElementById(`strokesMin${columnNum}`).value = '';
             document.getElementById(`strokesMax${columnNum}`).value = '';
 
-            // 清除所有复选框
-            const initialGroupCheckboxes = document.querySelectorAll(`#initialGroup${columnNum} input[type="checkbox"]`);
-            initialGroupCheckboxes.forEach(cb => cb.checked = false);
-
-            // 清空韵母音节树的选择
-            clearFinalTree(columnNum);
+            // 清空声母树与韵母音节树的选择
+            clearTree('initial', columnNum);
+            clearTree('final', columnNum);
 
             // 清空已显示的汉字和搜索参数
             displayedChars[columnNum].clear();
