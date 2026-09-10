@@ -46,6 +46,7 @@ _base_data_cache = None
 _detail_data_cache = None
 _poetry_cache = None
 _wuxing_cache = None
+_final_group_map_cache = None
 
 # 排除字文件路径 (每行一个汉字)
 EXCLUDE_FILE = os.path.join(os.path.dirname(__file__), "data", "exclude.txt")
@@ -247,6 +248,33 @@ def classify_initial(initial: str) -> str:
         return "其他"
 
 
+def build_final_group_map(base_data: list) -> dict:
+    """基于数据中实际出现的韵母，构建 韵母类型 -> [具体音节] 的映射（带缓存）"""
+    global _final_group_map_cache
+
+    if _final_group_map_cache is not None:
+        return _final_group_map_cache
+
+    group_map = {}
+    for item in base_data:
+        pinyin_list = item.get("pinyin", [])
+        if not pinyin_list:
+            continue
+        parsed = parse_pinyin(pinyin_list[0])
+        final = parsed["final"]
+        if not final:
+            continue
+        group = classify_final(final)
+        group_map.setdefault(group, set()).add(final)
+
+    # 组内按长度、字母顺序排序，便于前端展示
+    _final_group_map_cache = {
+        group: sorted(finals, key=lambda f: (len(f), f))
+        for group, finals in group_map.items()
+    }
+    return _final_group_map_cache
+
+
 def classify_final(final: str) -> str:
     """根据韵母确定其所属组别（按呼分类）"""
     if not final:
@@ -330,6 +358,7 @@ async def root():
 async def get_chars(
     initial: Optional[str] = Query(None, description="声母"),
     final: Optional[str] = Query(None, description="韵母"),
+    finals: Optional[str] = Query(None, description="韵母音节(逗号分隔,多选,如:a,ang,iao)"),
     initial_groups: Optional[str] = Query(None, description="声母组别(逗号分隔,如:唇音,舌尖音)"),
     final_groups: Optional[str] = Query(None, description="韵母类别(逗号分隔,如:开口呼,齐齿呼)"),
     tone: Optional[int] = Query(None, description="声调: 1-阴平, 2-阳平, 3-上声, 4-去声, 0-轻声"),
@@ -349,6 +378,7 @@ async def get_chars(
     # 解析声母组别和韵母类别
     selected_initial_groups = [g.strip() for g in initial_groups.split(',') if g.strip()] if initial_groups else []
     selected_final_groups = [g.strip() for g in final_groups.split(',') if g.strip()] if final_groups else []
+    selected_finals = [f.strip() for f in finals.split(',') if f.strip()] if finals else []
     
     results = []
     count = 0
@@ -391,6 +421,10 @@ async def get_chars(
         
         # 韵母筛选(精确匹配)
         if final and parsed["final"] != final:
+            continue
+
+        # 具体韵母音节筛选(多选,命中任意一个即可)
+        if selected_finals and parsed["final"] not in selected_finals:
             continue
         
         # 韵母类别筛选(多选)
@@ -466,9 +500,13 @@ async def get_filters():
             tones.add(parsed["tone"])
         stroke_counts.add(item.get("strokes", 0))
     
+    # 每个韵母类型下的具体音节列表
+    final_group_map = build_final_group_map(base_data)
+    
     return {
         "initials": sorted(list(initials)),
         "finals": sorted(list(finals)),
+        "finals_by_group": final_group_map,
         "tones": sorted(list(tones)),
         "stroke_range": [min(stroke_counts), max(stroke_counts)]
     }
