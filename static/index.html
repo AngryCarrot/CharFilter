@@ -672,16 +672,30 @@
                             <div class="final-tree-summary" id="finalSummary1"></div>
                         </div>
 
-                        <div class="filter-group">
-                            <label for="tone1">声调</label>
-                            <select id="tone1">
-                                <option value="">全部</option>
-                                <option value="1">阴平 (第一声)</option>
-                                <option value="2">阳平 (第二声)</option>
-                                <option value="3">上声 (第三声)</option>
-                                <option value="4">去声 (第四声)</option>
-                                <option value="0">轻声</option>
-                            </select>
+                        <div class="filter-group" style="grid-column: 1 / -1;">
+                            <label>声调（可多选）</label>
+                            <div class="checkbox-group" id="toneGroup1">
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone1_1" value="1">
+                                    <label for="tone1_1">阴平 (第一声)</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone1_2" value="2">
+                                    <label for="tone1_2">阳平 (第二声)</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone1_3" value="3">
+                                    <label for="tone1_3">上声 (第三声)</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone1_4" value="4">
+                                    <label for="tone1_4">去声 (第四声)</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone1_0" value="0">
+                                    <label for="tone1_0">轻声</label>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="filter-group">
@@ -763,16 +777,30 @@
                             <div class="final-tree-summary" id="finalSummary2"></div>
                         </div>
 
-                        <div class="filter-group">
-                            <label for="tone2">声调</label>
-                            <select id="tone2">
-                                <option value="">全部</option>
-                                <option value="1">阴平 (第一声)</option>
-                                <option value="2">阳平 (第二声)</option>
-                                <option value="3">上声 (第三声)</option>
-                                <option value="4">去声 (第四声)</option>
-                                <option value="0">轻声</option>
-                            </select>
+                        <div class="filter-group" style="grid-column: 1 / -1;">
+                            <label>声调（可多选）</label>
+                            <div class="checkbox-group" id="toneGroup2">
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone2_1" value="1">
+                                    <label for="tone2_1">阴平 (第一声)</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone2_2" value="2">
+                                    <label for="tone2_2">阳平 (第二声)</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone2_3" value="3">
+                                    <label for="tone2_3">上声 (第三声)</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone2_4" value="4">
+                                    <label for="tone2_4">去声 (第四声)</label>
+                                </div>
+                                <div class="checkbox-item">
+                                    <input type="checkbox" id="tone2_0" value="0">
+                                    <label for="tone2_0">轻声</label>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="filter-group">
@@ -1226,7 +1254,6 @@
 
             const initial = document.getElementById(`initial${columnNum}`).value;
             const final = document.getElementById(`final${columnNum}`).value;
-            const tone = document.getElementById(`tone${columnNum}`).value;
             const polyphone = document.getElementById(`polyphone${columnNum}`).value;
             const strokesMin = document.getElementById(`strokesMin${columnNum}`).value;
             const strokesMax = document.getElementById(`strokesMax${columnNum}`).value;
@@ -1236,6 +1263,7 @@
             const initialsSelected = getSelectedTreeValues('initial', columnNum);
             const finalGroupsSelected = getSelectedTreeGroups('final', columnNum);
             const finalsSelected = getSelectedTreeValues('final', columnNum);
+            const tonesSelected = getCheckedValues(`toneGroup${columnNum}`).map(Number);
             const wuxingsSelected = getCheckedValues(`wuxingGroup${columnNum}`);
 
             if (initial) params.append('initial', initial);
@@ -1244,7 +1272,7 @@
             if (finalGroupsSelected.length > 0) params.append('final_groups', finalGroupsSelected.join(','));
             if (initialsSelected.length > 0) params.append('initials', initialsSelected.join(','));
             if (finalsSelected.length > 0) params.append('finals', finalsSelected.join(','));
-            if (tone) params.append('tone', tone);
+            if (tonesSelected.length > 0) params.append('tones', tonesSelected.join(','));
             if (polyphone) params.append('polyphone', polyphone);
             if (wuxingsSelected.length > 0) params.append('wuxings', wuxingsSelected.join(','));
             if (strokesMin) params.append('strokes_min', strokesMin);
@@ -1264,7 +1292,7 @@
                     initials: initialsSelected,
                     finalGroups: finalGroupsSelected,
                     finals: finalsSelected,
-                    tone,
+                    tones: tonesSelected,
                     polyphone,
                     wuxings: wuxingsSelected,
                     strokesMin,
@@ -1315,7 +1343,7 @@
                 if (sp.finalGroups && sp.finalGroups.length > 0) params.append('final_groups', sp.finalGroups.join(','));
                 if (sp.initials && sp.initials.length > 0) params.append('initials', sp.initials.join(','));
                 if (sp.finals && sp.finals.length > 0) params.append('finals', sp.finals.join(','));
-                if (sp.tone) params.append('tone', sp.tone);
+                if (sp.tones && sp.tones.length > 0) params.append('tones', sp.tones.join(','));
                 if (sp.polyphone) params.append('polyphone', sp.polyphone);
                 if (sp.wuxings && sp.wuxings.length > 0) params.append('wuxings', sp.wuxings.join(','));
                 if (sp.strokesMin) params.append('strokes_min', sp.strokesMin);
@@ -1630,10 +1658,14 @@
         function resetFilters(columnNum) {
             document.getElementById(`initial${columnNum}`).value = '';
             document.getElementById(`final${columnNum}`).value = '';
-            document.getElementById(`tone${columnNum}`).value = '';
             document.getElementById(`polyphone${columnNum}`).value = '';
             document.getElementById(`strokesMin${columnNum}`).value = '';
             document.getElementById(`strokesMax${columnNum}`).value = '';
+
+            // 清空声调选择
+            document.querySelectorAll(`#toneGroup${columnNum} input[type="checkbox"]`).forEach(cb => {
+                cb.checked = false;
+            });
 
             // 清空五行选择
             document.querySelectorAll(`#wuxingGroup${columnNum} input[type="checkbox"]`).forEach(cb => {

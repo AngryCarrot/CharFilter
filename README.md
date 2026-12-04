@@ -78,6 +78,7 @@ python server.py
 - `initial` (可选): 声母,如 "zh", "sh", "b", "p" 等
 - `final` (可选): 韵母,如 "ang", "ing", "ao" 等
 - `tone` (可选): 声调 (1-阴平, 2-阳平, 3-上声, 4-去声, 0-轻声)
+- `tones` (可选): 声调多选(逗号分隔,命中任意一个即可),如 "1,3"
 - `strokes_min` (可选): 最小笔画数
 - `strokes_max` (可选): 最大笔画数
 - `wuxing` (可选): 五行属性,如 "金"、"木"、"水"、"火"、"土"
@@ -116,8 +117,8 @@ python server.py
 # 查询所有声母为"zh"的汉字
 curl "http://localhost:8000/api/chars?initial=zh&limit=10"
 
-# 查询第一声(阴平)的汉字
-curl "http://localhost:8000/api/chars?tone=1&limit=10"
+# 查询第一声或第三声的汉字
+curl "http://localhost:8000/api/chars?tones=1,3&limit=10"
 
 # 查询笔画数在5-10之间的汉字
 curl "http://localhost:8000/api/chars?strokes_min=5&strokes_max=10&limit=10"

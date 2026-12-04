@@ -458,6 +458,9 @@ async def get_chars(
     tone: Optional[int] = Query(
         None, description="声调: 1-阴平, 2-阳平, 3-上声, 4-去声, 0-轻声"
     ),
+    tones: Optional[str] = Query(
+        None, description="声调(逗号分隔,多选,如:1,3;命中任意一个即可)"
+    ),
     strokes_min: Optional[int] = Query(None, description="最小笔画数"),
     strokes_max: Optional[int] = Query(None, description="最大笔画数"),
     polyphone: Optional[str] = Query(
@@ -497,6 +500,16 @@ async def get_chars(
     selected_finals = (
         [f.strip() for f in finals.split(",") if f.strip()] if finals else []
     )
+    selected_tones = []
+    if tones:
+        for t in tones.split(","):
+            t = t.strip()
+            if not t:
+                continue
+            try:
+                selected_tones.append(int(t))
+            except ValueError:
+                continue
     selected_wuxings = (
         [w.strip() for w in wuxings.split(",") if w.strip()] if wuxings else []
     )
@@ -560,6 +573,10 @@ async def get_chars(
 
         # 声调筛选
         if tone is not None and parsed["tone"] != tone:
+            continue
+
+        # 声调多选(命中任意一个即可)
+        if selected_tones and parsed["tone"] not in selected_tones:
             continue
 
         # 五行筛选
