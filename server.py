@@ -1,6 +1,7 @@
 import csv
 import json
 import os
+from datetime import datetime
 from typing import List, Optional
 
 from fastapi import FastAPI, Query
@@ -181,53 +182,75 @@ def load_wuxing_data() -> dict:
     return wuxing_map
 
 
-def load_excluded_chars() -> set:
-    """加载排除字集合（每行一个汉字）"""
+def load_excluded_entries() -> dict:
+    """加载排除字条目（每行格式：汉字,删除时间；兼容仅汉字一列的旧格式）"""
     if not os.path.exists(EXCLUDE_FILE):
-        return set()
+        return {}
 
-    excluded = set()
+    entries = {}
     try:
         with open(EXCLUDE_FILE, "r", encoding="utf-8") as f:
             for line in f:
-                item = line.strip()
-                if item:
-                    excluded.add(item)
+                line = line.strip()
+                if not line:
+                    continue
+                char, _, deleted_at = line.partition(",")
+                char = char.strip()
+                deleted_at = deleted_at.strip()
+                # 跳过表头
+                if char in ("汉字", "char", "word"):
+                    continue
+                if char:
+                    entries[char] = deleted_at
     except Exception as e:
         print(f"加载排除字数据出错: {e}")
-    return excluded
+    return entries
 
 
-def save_excluded_chars(chars: set) -> None:
-    """将排除字集合写入文件（每行一个）"""
+def load_excluded_chars() -> set:
+    """加载排除字集合（每行一个汉字）"""
+    return set(load_excluded_entries().keys())
+
+
+def save_excluded_entries(entries: dict) -> None:
+    """将排除字条目写入文件（汉字,删除时间）"""
     os.makedirs(os.path.dirname(EXCLUDE_FILE), exist_ok=True)
     try:
         with open(EXCLUDE_FILE, "w", encoding="utf-8") as f:
-            for item in sorted(chars):
-                f.write(item + "\n")
+            f.write("汉字,删除时间\n")
+            for char in sorted(entries):
+                f.write(f"{char},{entries[char]}\n")
     except Exception as e:
         print(f"保存排除字数据出错: {e}")
 
 
+def save_excluded_chars(chars: set) -> None:
+    """将排除字集合写入文件，已存在的保留原删除时间"""
+    existing = load_excluded_entries()
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    entries = {char: existing.get(char) or now for char in chars}
+    save_excluded_entries(entries)
+
+
 def add_excluded_char(char: str) -> bool:
-    """添加一个排除字，返回是否为新添加"""
+    """添加一个排除字并记录删除时间，返回是否为新添加"""
     if not char:
         return False
-    excluded = load_excluded_chars()
-    if char in excluded:
+    entries = load_excluded_entries()
+    if char in entries:
         return False
-    excluded.add(char)
-    save_excluded_chars(excluded)
+    entries[char] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    save_excluded_entries(entries)
     return True
 
 
 def remove_excluded_char(char: str) -> bool:
     """移除一个排除字，返回是否移除成功"""
-    excluded = load_excluded_chars()
-    if char not in excluded:
+    entries = load_excluded_entries()
+    if char not in entries:
         return False
-    excluded.discard(char)
-    save_excluded_chars(excluded)
+    del entries[char]
+    save_excluded_entries(entries)
     return True
 
 
