@@ -65,6 +65,7 @@ python server.py
   "initials": ["b", "p", "m", "f", ...],
   "finals": ["a", "o", "e", "i", ...],
   "tones": [0, 1, 2, 3, 4],
+  "wuxings": ["金", "木", "水", "火", "土"],
   "stroke_range": [1, 30]
 }
 ```
@@ -79,6 +80,8 @@ python server.py
 - `tone` (可选): 声调 (1-阴平, 2-阳平, 3-上声, 4-去声, 0-轻声)
 - `strokes_min` (可选): 最小笔画数
 - `strokes_max` (可选): 最大笔画数
+- `wuxing` (可选): 五行属性,如 "金"、"木"、"水"、"火"、"土"
+- `wuxings` (可选): 五行属性多选(逗号分隔,命中任意一个即可),如 "金,木"
 - `limit` (可选): 返回数量限制 (默认100, 最大1000)
 
 **响应示例:**
@@ -121,6 +124,9 @@ curl "http://localhost:8000/api/chars?strokes_min=5&strokes_max=10&limit=10"
 
 # 组合查询:声母为"sh",韵母为"i",第三声
 curl "http://localhost:8000/api/chars?initial=sh&final=i&tone=3"
+
+# 查询五行为"金"或"木"的汉字
+curl "http://localhost:8000/api/chars?wuxings=金,木&limit=10"
 ```
 
 ### Python使用

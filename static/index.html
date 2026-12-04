@@ -693,6 +693,13 @@
                             </select>
                         </div>
 
+                        <div class="filter-group" style="grid-column: 1 / -1;">
+                            <label>五行（可多选）</label>
+                            <div class="checkbox-group" id="wuxingGroup1">
+                                <!-- 动态生成 -->
+                            </div>
+                        </div>
+
                         <div class="filter-group">
                             <label>笔画数</label>
                             <div class="stroke-range">
@@ -775,6 +782,13 @@
                                 <option value="1">多音字（音调>1）</option>
                                 <option value="0">非多音字</option>
                             </select>
+                        </div>
+
+                        <div class="filter-group" style="grid-column: 1 / -1;">
+                            <label>五行（可多选）</label>
+                            <div class="checkbox-group" id="wuxingGroup2">
+                                <!-- 动态生成 -->
+                            </div>
                         </div>
 
                         <div class="filter-group">
@@ -952,6 +966,12 @@
 
                     // 初始化韵母类型 / 音节树
                     initTree('final', col, data.finals_by_group || {});
+
+                    // 初始化五行多选框
+                    initCheckboxGroup(
+                        `wuxingGroup${col}`,
+                        data.wuxings && data.wuxings.length > 0 ? data.wuxings : ['金', '木', '水', '火', '土']
+                    );
 
                     // 设置笔画范围占位符
                     if (data.stroke_range && data.stroke_range.length === 2) {
@@ -1216,6 +1236,7 @@
             const initialsSelected = getSelectedTreeValues('initial', columnNum);
             const finalGroupsSelected = getSelectedTreeGroups('final', columnNum);
             const finalsSelected = getSelectedTreeValues('final', columnNum);
+            const wuxingsSelected = getCheckedValues(`wuxingGroup${columnNum}`);
 
             if (initial) params.append('initial', initial);
             if (final) params.append('final', final);
@@ -1225,6 +1246,7 @@
             if (finalsSelected.length > 0) params.append('finals', finalsSelected.join(','));
             if (tone) params.append('tone', tone);
             if (polyphone) params.append('polyphone', polyphone);
+            if (wuxingsSelected.length > 0) params.append('wuxings', wuxingsSelected.join(','));
             if (strokesMin) params.append('strokes_min', strokesMin);
             if (strokesMax) params.append('strokes_max', strokesMax);
             params.append('limit', '2000');
@@ -1244,6 +1266,7 @@
                     finals: finalsSelected,
                     tone,
                     polyphone,
+                    wuxings: wuxingsSelected,
                     strokesMin,
                     strokesMax
                 };
@@ -1294,6 +1317,7 @@
                 if (sp.finals && sp.finals.length > 0) params.append('finals', sp.finals.join(','));
                 if (sp.tone) params.append('tone', sp.tone);
                 if (sp.polyphone) params.append('polyphone', sp.polyphone);
+                if (sp.wuxings && sp.wuxings.length > 0) params.append('wuxings', sp.wuxings.join(','));
                 if (sp.strokesMin) params.append('strokes_min', sp.strokesMin);
                 if (sp.strokesMax) params.append('strokes_max', sp.strokesMax);
                 // 增加limit以获取更多数据
@@ -1610,6 +1634,11 @@
             document.getElementById(`polyphone${columnNum}`).value = '';
             document.getElementById(`strokesMin${columnNum}`).value = '';
             document.getElementById(`strokesMax${columnNum}`).value = '';
+
+            // 清空五行选择
+            document.querySelectorAll(`#wuxingGroup${columnNum} input[type="checkbox"]`).forEach(cb => {
+                cb.checked = false;
+            });
 
             // 清空声母树与韵母音节树的选择
             clearTree('initial', columnNum);

@@ -168,7 +168,8 @@ def load_wuxing_data() -> dict:
             for row in reader:
                 word = (row.get("word") or "").strip()
                 wuxing = (row.get("wuxing") or "").strip()
-                if word and wuxing:
+                # "-" 表示数据缺失，不视为有效五行
+                if word and wuxing and wuxing != "-":
                     wuxing_map[word] = wuxing
     except Exception as e:
         print(f"加载五行数据出错: {e}")
@@ -462,6 +463,10 @@ async def get_chars(
     polyphone: Optional[str] = Query(
         None, description="多音字筛选: 1-多音字, 0-非多音字(音调数量超过1个即为多音字)"
     ),
+    wuxing: Optional[str] = Query(None, description="五行属性: 金/木/水/火/土"),
+    wuxings: Optional[str] = Query(
+        None, description="五行属性(逗号分隔,多选,如:金,木;命中任意一个即可)"
+    ),
     limit: int = Query(100, ge=1, le=2000, description="返回数量限制"),
     show_excluded: int = Query(
         0, ge=0, le=1, description="1-显示排除字(不过滤), 0-隐藏排除字(默认)"
@@ -491,6 +496,9 @@ async def get_chars(
     )
     selected_finals = (
         [f.strip() for f in finals.split(",") if f.strip()] if finals else []
+    )
+    selected_wuxings = (
+        [w.strip() for w in wuxings.split(",") if w.strip()] if wuxings else []
     )
 
     results = []
@@ -554,6 +562,13 @@ async def get_chars(
         if tone is not None and parsed["tone"] != tone:
             continue
 
+        # 五行筛选
+        char_wuxing = wuxing_map.get(char, "")
+        if wuxing and char_wuxing != wuxing:
+            continue
+        if selected_wuxings and char_wuxing not in selected_wuxings:
+            continue
+
         # 多音字筛选(根据音调数量判断,超过1个音调即为多音字)
         if polyphone is not None:
             # 统计该字所有读音中不同的声调数量
@@ -588,7 +603,7 @@ async def get_chars(
             frequency=item.get("frequency", 0),
             structure=item.get("structure", ""),
             explanations=explanations[:3],  # 只取前3个释义
-            wuxing=wuxing_map.get(char, ""),
+            wuxing=char_wuxing,
             excluded=is_excluded,
         )
 
@@ -624,12 +639,19 @@ async def get_filters():
     # 每个声母类型下的具体声母列表
     initial_group_map = build_initial_group_map(base_data)
 
+    # 五行属性选项（按金木水火土顺序，仅返回数据中实际存在的）
+    wuxing_values = set(load_wuxing_data().values())
+    wuxing_order = ["金", "木", "水", "火", "土"]
+    wuxings = [w for w in wuxing_order if w in wuxing_values]
+    wuxings += sorted(w for w in wuxing_values if w and w not in wuxing_order)
+
     return {
         "initials": sorted(list(initials)),
         "finals": sorted(list(finals)),
         "finals_by_group": final_group_map,
         "initials_by_group": initial_group_map,
         "tones": sorted(list(tones)),
+        "wuxings": wuxings,
         "stroke_range": [min(stroke_counts), max(stroke_counts)],
     }
 
