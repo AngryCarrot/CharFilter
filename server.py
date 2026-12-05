@@ -213,13 +213,18 @@ def load_excluded_chars() -> set:
 
 
 def save_excluded_entries(entries: dict) -> None:
-    """将排除字条目写入文件（汉字,删除时间）"""
+    """将排除字条目写入文件（汉字,删除时间），按删除时间从新到旧降序"""
     os.makedirs(os.path.dirname(EXCLUDE_FILE), exist_ok=True)
     try:
+        sorted_items = sorted(
+            entries.items(),
+            key=lambda kv: (kv[1] != "", kv[1]),
+            reverse=True,
+        )
         with open(EXCLUDE_FILE, "w", encoding="utf-8") as f:
             f.write("汉字,删除时间\n")
-            for char in sorted(entries):
-                f.write(f"{char},{entries[char]}\n")
+            for char, deleted_at in sorted_items:
+                f.write(f"{char},{deleted_at}\n")
     except Exception as e:
         print(f"保存排除字数据出错: {e}")
 
