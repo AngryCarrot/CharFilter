@@ -152,6 +152,11 @@ for char in chars:
 - `char_common_base.json`: 汉字基础信息(笔画、拼音、部首等)
 - `char_common_detail.json`: 汉字详细信息(释义、例句等)
 
+其余数据文件:
+- `五行信息.csv`: 汉字五行、部首、笔画、繁体、五笔等对照信息
+- `exclude.txt`: 排除字列表,两列格式 `汉字,删除时间`,按删除时间从新到旧降序
+- `诗经.json`、`楚辞.json`、`唐诗.json`、`宋词.json`、`辞赋.json`、`古诗三百首.json`、`乐府诗集.json`: 诗词语料,每项包含 `content`、`title`、`author`、`book`、`dynasty` 字段
+
 ## 技术栈
 
 - **后端**: FastAPI + Uvicorn
@@ -166,11 +171,20 @@ CharFilter/
 ├── static/
 │   └── index.html        # 前端页面
 ├── data/
-│   └── chinese-dictionary/
-│       └── character/
-│           └── common/
-│               ├── char_common_base.json
-│               └── char_common_detail.json
+│   ├── chinese-dictionary/   # 汉字字典原始数据
+│   │   └── character/
+│   │       └── common/
+│   │           ├── char_common_base.json
+│   │           └── char_common_detail.json
+│   ├── 五行信息.csv         # 汉字五行信息(编号、汉字、拼音、部首、笔画、五行、繁体、五笔)
+│   ├── exclude.txt         # 排除字列表(汉字,删除时间),按删除时间降序
+│   ├── 诗经.json           # 诗词语料
+│   ├── 楚辞.json           # 诗词语料
+│   ├── 唐诗.json           # 诗词语料
+│   ├── 宋词.json           # 诗词语料
+│   ├── 辞赋.json           # 诗词语料
+│   ├── 古诗三百首.json     # 诗词语料
+│   └── 乐府诗集.json       # 诗词语料
 ├── start.bat             # Windows启动脚本
 └── pyproject.toml        # 项目配置
 ```

@@ -13,8 +13,5 @@ wheels/
 # IDE
 .idea
 
-# data
-data/
-*.json
-*.txt
-*.csv
+exclude.txt
+chinese-dictionary/
