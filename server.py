@@ -223,9 +223,8 @@ def save_excluded_entries(entries: dict) -> None:
         )
         with open(EXCLUDE_FILE, "w", encoding="utf-8") as f:
             f.write("汉字,删除时间\n")
-            for char, deleted_at in sorted_items:
-                f.write(f"{char},{deleted_at}\n")
-    except Exception as e:
+            f.writelines([f"{char},{deleted_at}\n" for char, deleted_at in sorted_items])
+    except OSError as e:
         print(f"保存排除字数据出错: {e}")
 
 
